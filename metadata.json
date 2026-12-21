@@ -1,0 +1,6 @@
+{
+  "name": "MediConnect Pro - Enterprise Healthcare iPad Platform",
+  "description": "Enterprise-grade healthcare collaboration platform for doctors, specialists, and hospitals with DICOM imaging, telemedicine, patient management, and AI clinical decision support.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

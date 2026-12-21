@@ -1,0 +1,69 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --md-primary: #1a504c;
+    --md-on-primary: #ffffff;
+    --md-primary-container: #c4ebe6;
+    --md-on-primary-container: #00201e;
+    --md-primary-hover: #236560;
+    --md-secondary: #4a6360;
+    --md-on-secondary: #ffffff;
+    --md-secondary-container: #cce8e4;
+    --md-surface: #fbfdfc;
+    --md-surface-variant: #dbe5e3;
+    --md-on-surface: #191c1b;
+    --md-outline: #6f7977;
+    --md-surface-container: #edf3f2;
+    --md-surface-container-high: #e7eeed;
+  }
+
+  .dark {
+    --md-primary: #85d5cc;
+    --md-on-primary: #003734;
+    --md-primary-container: #1a504c;
+    --md-on-primary-container: #c4ebe6;
+    --md-primary-hover: #9ee0d8;
+    --md-secondary: #b0ccca;
+    --md-on-secondary: #1b3532;
+    --md-secondary-container: #324b48;
+    --md-surface: #0e1514;
+    --md-surface-variant: #263331;
+    --md-on-surface: #e0e3e2;
+    --md-outline: #899391;
+    --md-surface-container: #151e1d;
+    --md-surface-container-high: #1b2524;
+  }
+}
+
+/* Material Design 3 Google Design System Custom Tokens */
+.bg-google-primary {
+  background-color: #1a504c;
+}
+
+.text-google-primary {
+  color: #1a504c;
+}
+
+.border-google-primary {
+  border-color: #1a504c;
+}
+
+/* Material Tonal Elevation Shadows */
+.md3-elevation-1 {
+  box-shadow: 0px 1px 3px 1px rgba(26, 80, 76, 0.12), 0px 1px 2px 0px rgba(0, 0, 0, 0.08);
+}
+
+.md3-elevation-2 {
+  box-shadow: 0px 2px 6px 2px rgba(26, 80, 76, 0.14), 0px 1px 2px 0px rgba(0, 0, 0, 0.08);
+}
+
+.md3-elevation-3 {
+  box-shadow: 0px 4px 12px 3px rgba(26, 80, 76, 0.16), 0px 2px 4px 0px rgba(0, 0, 0, 0.10);
+}
+
+/* Smooth Google Material transition */
+* {
+  transition-property: background-color, border-color, color, fill, stroke, box-shadow;
+  transition-timing-function: cubic-bezier(0.2, 0, 0, 1); /* MD3 Emphasized Decelerate */
+}
