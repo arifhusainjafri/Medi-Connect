@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { 
   Heart, 
   Activity, 
@@ -22,10 +22,14 @@ import {
   Flame,
   Brain,
   Layers,
-  Wind
+  Wind,
+  Trash2,
+  Pencil
 } from 'lucide-react';
-import { Patient, UserRole } from '../../types';
+import { Patient, PatientStatus, UserRole } from '../../types';
+import { useDatabase } from '../../context/DataContext';
 import { sounds } from '../../utils/audio';
+import { Avatar } from '../common/Avatar';
 
 const LungsIcon: React.FC<{ className?: string }> = ({ className }) => (
   <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -43,7 +47,8 @@ interface PatientProfileProps {
   onOpenCollaboration: (patientId: string) => void;
   onOpenReferralModal: (patient: Patient) => void;
   onOpenAIModal: (patient: Patient) => void;
-  onUpdateVitals?: (newVitals: Partial<Patient['vitals']>) => void;
+  onUpdateVitals?: (newVitals: Partial<Patient['vitals']>) => Promise<void> | void;
+  onDeleted?: () => void;
   isDarkMode: boolean;
 }
 
@@ -55,16 +60,35 @@ export const PatientProfile: React.FC<PatientProfileProps> = ({
   onOpenCollaboration,
   onOpenReferralModal,
   onOpenAIModal,
+  onUpdateVitals,
+  onDeleted,
   isDarkMode,
 }) => {
+  const { editPatient, removePatient } = useDatabase();
   const [activeTab, setActiveTab] = useState<'dashboard' | 'history' | 'meds' | 'notes' | 'careteam'>('dashboard');
   const [selectedOrgan, setSelectedOrgan] = useState<keyof Patient['bodyStats']['descriptions'] | null>('heart');
   const [sleepTimeframe, setSleepTimeframe] = useState<'7d' | '30d'>('7d');
   const [isVitalsModalOpen, setIsVitalsModalOpen] = useState(false);
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [isSavingVitals, setIsSavingVitals] = useState(false);
+  const [profileError, setProfileError] = useState<string | null>(null);
   const [heartRate, setHeartRate] = useState(patient.vitals.heartRate);
   const [bpSystolic, setBpSystolic] = useState(patient.vitals.bpSystolic);
   const [bpDiastolic, setBpDiastolic] = useState(patient.vitals.bpDiastolic);
   const [temp, setTemp] = useState(patient.vitals.temp);
+  const [editDiagnosis, setEditDiagnosis] = useState(patient.diagnosis);
+  const [editRoom, setEditRoom] = useState(patient.room);
+  const [editStatus, setEditStatus] = useState<PatientStatus>(patient.status);
+
+  useEffect(() => {
+    setHeartRate(patient.vitals.heartRate);
+    setBpSystolic(patient.vitals.bpSystolic);
+    setBpDiastolic(patient.vitals.bpDiastolic);
+    setTemp(patient.vitals.temp);
+    setEditDiagnosis(patient.diagnosis);
+    setEditRoom(patient.room);
+    setEditStatus(patient.status);
+  }, [patient]);
 
   const organIcons = {
     lungs: LungsIcon,
@@ -84,14 +108,51 @@ export const PatientProfile: React.FC<PatientProfileProps> = ({
     liver: 'text-teal-500 bg-teal-50 dark:bg-teal-950/40 border-teal-200 dark:border-teal-800',
   };
 
-  const handleUpdateVitals = (e: React.FormEvent) => {
+  const handleUpdateVitals = async (e: React.FormEvent) => {
     e.preventDefault();
-    patient.vitals.heartRate = heartRate;
-    patient.vitals.bpSystolic = bpSystolic;
-    patient.vitals.bpDiastolic = bpDiastolic;
-    patient.vitals.temp = temp;
-    sounds.playBiometricSuccess();
-    setIsVitalsModalOpen(false);
+    setIsSavingVitals(true);
+    setProfileError(null);
+    try {
+      if (onUpdateVitals) {
+        await onUpdateVitals({ heartRate, bpSystolic, bpDiastolic, temp });
+      } else {
+        await editPatient(patient.id, {
+          vitals: { ...patient.vitals, heartRate, bpSystolic, bpDiastolic, temp },
+        });
+      }
+      sounds.playBiometricSuccess();
+      setIsVitalsModalOpen(false);
+    } catch (err) {
+      setProfileError(err instanceof Error ? err.message : 'Unable to save vitals.');
+    } finally {
+      setIsSavingVitals(false);
+    }
+  };
+
+  const handleSavePatientEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setProfileError(null);
+    try {
+      await editPatient(patient.id, {
+        diagnosis: editDiagnosis.trim() || patient.diagnosis,
+        room: editRoom.trim() || patient.room,
+        status: editStatus,
+      });
+      sounds.playBiometricSuccess();
+      setIsEditModalOpen(false);
+    } catch (err) {
+      setProfileError(err instanceof Error ? err.message : 'Unable to update patient.');
+    }
+  };
+
+  const handleDeleteCurrentPatient = async () => {
+    try {
+      await removePatient(patient.id);
+      sounds.playBiometricSuccess();
+      if (onDeleted) onDeleted();
+    } catch (err) {
+      setProfileError(err instanceof Error ? err.message : 'Unable to delete patient.');
+    }
   };
 
   return (
@@ -103,10 +164,10 @@ export const PatientProfile: React.FC<PatientProfileProps> = ({
         {/* Left: Patient Badge */}
         <div className="flex items-center gap-3.5">
           <div className="relative">
-            <img 
-              src={patient.avatar} 
-              alt={patient.name}
-              className="w-13 h-13 rounded-2xl object-cover ring-2 ring-[#1a504c]/30 shadow-md"
+            <Avatar
+              src={patient.avatar}
+              name={patient.name}
+              className="w-13 h-13 rounded-2xl ring-2 ring-[#1a504c]/30 shadow-md"
             />
             <span className={`absolute -bottom-1 -right-1 w-4 h-4 rounded-full border-2 border-white dark:border-slate-900 ${
               patient.status === 'critical' ? 'bg-rose-500 animate-ping' :
@@ -171,6 +232,22 @@ export const PatientProfile: React.FC<PatientProfileProps> = ({
           >
             <Sparkles className="w-3.5 h-3.5" />
             <span>AI Clinical Summary</span>
+          </button>
+
+          <button
+            onClick={() => setIsEditModalOpen(true)}
+            className="p-2 rounded-full border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition cursor-pointer"
+            title="Edit Patient Details"
+          >
+            <Pencil className="w-3.5 h-3.5" />
+          </button>
+
+          <button
+            onClick={handleDeleteCurrentPatient}
+            className="p-2 rounded-full border border-rose-200 dark:border-rose-900 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-600 dark:text-rose-400 transition cursor-pointer"
+            title="Delete Patient Record"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
           </button>
         </div>
       </div>
@@ -924,9 +1001,80 @@ export const PatientProfile: React.FC<PatientProfileProps> = ({
                 </button>
                 <button
                   type="submit"
+                  disabled={isSavingVitals}
+                  className="flex-1 py-2.5 rounded-full bg-[#1a504c] text-white text-xs font-semibold hover:bg-[#256661] disabled:opacity-50 shadow-xs cursor-pointer transition"
+                >
+                  {isSavingVitals ? 'Saving...' : 'Save Telemetry'}
+                </button>
+              </div>
+              {profileError && (
+                <p className="text-xs text-rose-600 dark:text-rose-400 pt-1">{profileError}</p>
+              )}
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Edit Patient Record Modal */}
+      {isEditModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 max-w-md w-full shadow-2xl border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white">
+            <h3 className="text-lg font-bold mb-1">Edit Patient Record</h3>
+            <p className="text-xs text-slate-500 mb-4">Changes persist immediately to Supabase</p>
+
+            <form onSubmit={handleSavePatientEdit} className="space-y-3">
+              <div>
+                <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">Primary Diagnosis</label>
+                <input
+                  type="text"
+                  value={editDiagnosis}
+                  onChange={(e) => setEditDiagnosis(e.target.value)}
+                  className="w-full mt-1 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">Room / Ward</label>
+                  <input
+                    type="text"
+                    value={editRoom}
+                    onChange={(e) => setEditRoom(e.target.value)}
+                    className="w-full mt-1 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">Status</label>
+                  <select
+                    value={editStatus}
+                    onChange={(e) => setEditStatus(e.target.value as PatientStatus)}
+                    className="w-full mt-1 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm"
+                  >
+                    <option value="admitted">Admitted</option>
+                    <option value="critical">Critical</option>
+                    <option value="outpatient">Outpatient</option>
+                    <option value="discharged">Discharged</option>
+                  </select>
+                </div>
+              </div>
+
+              {profileError && (
+                <p className="text-xs text-rose-600 dark:text-rose-400">{profileError}</p>
+              )}
+
+              <div className="flex gap-2 pt-3">
+                <button
+                  type="button"
+                  onClick={() => setIsEditModalOpen(false)}
+                  className="flex-1 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
                   className="flex-1 py-2.5 rounded-full bg-[#1a504c] text-white text-xs font-semibold hover:bg-[#256661] shadow-xs cursor-pointer transition"
                 >
-                  Save Telemetry
+                  Save Changes
                 </button>
               </div>
             </form>

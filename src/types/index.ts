@@ -290,3 +290,21 @@ export interface AIAssistantAnalysis {
   recommendedNextSteps: string[];
   clinicalTrialMatches?: string[];
 }
+
+export interface Prescription {
+  id: string;
+  patientId: string;
+  patientName: string;
+  patientMrn: string;
+  prescribedBy: string;
+  drugName: string;
+  dosage: string;
+  route: string;
+  duration: string;
+  refills: string;
+  notes: string;
+  signatureHash: string;
+  status: 'active' | 'completed' | 'cancelled';
+  createdAt?: string;
+}
+
